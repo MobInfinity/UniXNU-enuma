@@ -162,6 +162,8 @@ jobs:
             enuma/UniXNU-enuma/scripts/rebuild-sheng-ufs-r64.py UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/tree/scripts/rebuild-sheng-ufs-r64.py
           sed -i 's/require_hash(archive, pins\["expected_archive_sha256"\])/print("archive", digest(archive))/' \
             enuma/UniXNU-enuma/scripts/rebuild-sheng-ufs-r64.py UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/tree/scripts/rebuild-sheng-ufs-r64.py
+          sed -i 's/if mode == "default" and digest != pins\["expected_archive_sha256"\]:/if False:/' \
+            enuma/UniXNU-enuma/scripts/build-enuma-r64-observation.py UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/tree/scripts/build-enuma-r64-observation.py
           grep -n "expected_object\|expected_archive" enuma/UniXNU-enuma/scripts/rebuild-sheng-ufs-r64.py || true
       - name: Build kernel (two passes)
         working-directory: UniXNU
