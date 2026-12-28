@@ -33,6 +33,7 @@ jobs:
       UNIXNU_BASE_PIN: 036dcadd70df455e3682e9b2e90e3e4646d1bdb5
       ENUMA_VERIFIED_ROOT_OS_REPORT: ${{ github.workspace }}/verified-root/os-verify/result.json
       ENUMA_VERIFIED_ROOT_SYSTEMOS_REPORT: ${{ github.workspace }}/verified-root/systemos-verify/result.json
+      ENUMA_VERIFIED_ROOT_OS_SAMPLES: ${{ github.workspace }}/verified-root/os-probe-samples.bin
     steps:
       - name: Check out device repository (this fork)
         uses: actions/checkout@v4
@@ -198,6 +199,14 @@ jobs:
           python3 enuma/UniXNU-enuma/scripts/enuma-owner-policy.py --image "$IMG" --offset 6079643648 --size 3303014400 --expected-sha256 b4908cde41d23e6bc05e6af51a2c9eeb00cf0f863a6a18b1600c96a3fd70414f --uuid 8846FE78-2910-4297-AF97-D59BB6F8FC16 --generation 1 --private-key verified-root/owner-private.pem --public-key verified-root/owner-public.pem --output verified-root/systemos-policy >/dev/null
           python3 enuma/UniXNU-enuma/scripts/verify-enuma-owner-policy.py --policy verified-root/os-policy/manifest.bin --anchor verified-root/os-policy/anchor.bin --image "$IMG" --offset 1048576 --output verified-root/os-verify >/dev/null
           python3 enuma/UniXNU-enuma/scripts/verify-enuma-owner-policy.py --policy verified-root/systemos-policy/manifest.bin --anchor verified-root/systemos-policy/anchor.bin --image "$IMG" --offset 6079643648 --output verified-root/systemos-verify >/dev/null
+          python3 - "$IMG" <<'PYEOF'
+          import sys
+          img=sys.argv[1]; off,size=1048576,6077580800; count=(size+4095)//4096
+          with open(img,'rb') as f, open('verified-root/os-probe-samples.bin','wb') as o:
+              for i in [0,1,count//2,count-1]:
+                  f.seek(off+i*4096); o.write(f.read(4096).ljust(4096,b'\0'))
+          PYEOF
+          echo "854713cdd9059822d0c9541d579677696b39c1f5c99378919ee8b63f3b544b7b  verified-root/os-probe-samples.bin" | sha256sum -c -
           echo verified-root policies ok
       - name: Build kernel (two passes)
         working-directory: UniXNU

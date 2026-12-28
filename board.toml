@@ -48,7 +48,7 @@ archives = [
   "build-enuma-platform-power-local.py",
   "replace-sheng-ufs-r64.sh",
   # Two independently verified owner-policy reports are supplied through the environment.
-  "build-enuma-verified-root-local.py",
+  "build-enuma-verified-root-local.py --with-probe",
 ]
 
 [device_tree]
