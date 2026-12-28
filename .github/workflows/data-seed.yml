@@ -28,6 +28,9 @@ jobs:
           repository: UniXNU/UniXNU
           ref: 036dcadd70df455e3682e9b2e90e3e4646d1bdb5
           path: UniXNU
+      - name: Init DarwinBoot submodule (packed_ramdisk for make-data-seed)
+        working-directory: UniXNU
+        run: git submodule update --init drivers/DarwinBoot
       - name: Apply local UniXNU base patch
         working-directory: UniXNU
         run: git apply ../enuma/UniXNU-enuma/ci/unixnu-base.patch
