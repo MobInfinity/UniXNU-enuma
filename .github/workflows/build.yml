@@ -80,6 +80,9 @@ jobs:
           key: unixnu-toolchain-${{ runner.os }}-${{ hashFiles('UniXNU/scripts/linux/setup-toolchain.py') }}
       - name: Toolchain shims on PATH
         run: |
+          # setup-toolchain installs these shims to /usr/bin; on cache hit it
+          # does not run, so install them explicitly.
+          sudo install -m755 UniXNU/scripts/linux/xcrun UniXNU/scripts/linux/plutil UniXNU/scripts/linux/codesign /usr/bin/
           echo "$UNIXNU_TOOLCHAIN/bin" >> "$GITHUB_PATH"
           ls "$UNIXNU_TOOLCHAIN/bin" | head
       - name: Download stock firmware package and extract vendor modules
