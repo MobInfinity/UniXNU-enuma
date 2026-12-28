@@ -1,0 +1,10 @@
+--- a/native/NativeUfs.cpp
++++ b/native/NativeUfs.cpp
+@@ -1739,6 +1739,7 @@
+ }
+ 
+ #include "EnumaStoreGeometry.inc"
++// local reconstruction: author guard patch not public; geometry capture call omitted
+ 
+ #if !NATIVE_UFS_EXTERNAL_STORE_PROVIDER
+ extern "C" unsigned native_ufs_store_mode (void) { return storeMode (); }

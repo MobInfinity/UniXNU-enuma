@@ -1,0 +1,28 @@
+diff --git a/scripts/build-virtio-mmio-bindings.py b/scripts/build-virtio-mmio-bindings.py
+index aaee9fb..1129b88 100644
+--- a/scripts/build-virtio-mmio-bindings.py
++++ b/scripts/build-virtio-mmio-bindings.py
+@@ -83,6 +83,7 @@ assembly.write_text(''.join(f'.globl {name}\n.set {name}, {value:#x}\n' for name
+ subprocess.run(['xcrun', 'clang', '-target', TRIPLE, '-Werror', '-Wno-incompatible-sysroot',
+                 '-c', assembly, '-o', out / 'original-bindings.o'], check=True)
+ archive = out / ('lib' + canonical + '.a')
++(out / (canonical + '.o')).write_bytes(obj)  # local: kernel link audit expects canonical object name
+ archive.unlink(missing_ok=True)
+ subprocess.run(['xcrun', 'ar', 'rcs', archive, obj_path, out / 'original-bindings.o'], check=True)
+ (out / 'bindings.json').write_text(json.dumps(dict(original_candidate_sha256=audit['candidate_sha256'],
+diff --git a/scripts/prepare-xnu-source.py b/scripts/prepare-xnu-source.py
+index 93a0341..5a2a388 100755
+--- a/scripts/prepare-xnu-source.py
++++ b/scripts/prepare-xnu-source.py
+@@ -23,6 +23,11 @@ TOKEN = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+ 
+ 
+ def fetch(url):
++    # Local reconstruction: urllib ignores the egress proxy here and times
++    # out on raw.githubusercontent.com; curl honours it.
++    import subprocess
++    return subprocess.check_output(
++        ['curl', '-fsSL', '--retry', '3', '--max-time', '120', url])
+     request = urllib.request.Request(url, headers={'User-Agent': 'unixnu-prepare-xnu-source'})
+     if TOKEN and urllib.parse.urlsplit(url).hostname in ('api.github.com', 'raw.githubusercontent.com'):
+         request.add_header('Authorization', f'Bearer {TOKEN}')

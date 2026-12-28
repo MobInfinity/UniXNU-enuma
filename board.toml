@@ -19,7 +19,7 @@ include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot",
 defconfig = "enuma_defconfig"
 # Deep 判定：RAM-root + observation 用 stub，持久 Data 用 r64；两者不能同时提供六个 store 符号。
 # stub 不支持持久 store；r64 的选择本身不放行持久化或设备操作。
-store_provider = "stub"
+store_provider = "r64"  # local: CLI ufs_boot build (author overlay replaces board.toml)
 # 数组整体替换：必须写全四层片段（arch→soc→os），device defconfig 最后应用（官方 porting/migration 第 4 步）。
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8250.config", "os:configs/ipados.config"]
 # 数组整体替换：os 层指向 device 本地 os-series（省略 zzz-boot-progress，保留两个 XnuPrelink ABI 补丁），
@@ -43,11 +43,12 @@ archives = [
   "build-enuma-ram-block-store.py",
   "component:ShengUfs",
   "build-enuma-ufs-observe.py",
+  "build-enuma-verified-block-dispatch.py",
   # Explicit local donor/reference/manifest hashes; absent inputs fail closed.
-  "build-enuma-platform-power.py --inputs build/sheng-platform-power/inputs.json",
-  "/mnt/d/Code/PortingiOS/enuma/UniXNU-enuma/scripts/replace-sheng-ufs-r64.sh",
+  "build-enuma-platform-power-local.py",
+  "replace-sheng-ufs-r64.sh",
   # Two independently verified owner-policy reports are supplied through the environment.
-  "/mnt/d/Code/PortingiOS/enuma/UniXNU-enuma/scripts/build-enuma-verified-root-archive.py",
+  "build-enuma-verified-root-local.py",
 ]
 
 [device_tree]

@@ -7,8 +7,8 @@ import subprocess
 import tarfile
 
 
-CLANG = Path("/opt/unixnu-linux/llvm/bin/clang-24")
-AR = Path("/usr/bin/llvm-ar")
+CLANG = Path(os.environ.get("UNIXNU_TOOLCHAIN", "/opt/unixnu-linux")) / "llvm/bin/clang-24"  # local reconstruction
+AR = Path("/usr/local/bin/llvm-ar")
 BUILD_PREFIX = "/__enuma_build__"
 OBJECT_CACHE_COMPILERS = {"clang", "clang-24", "clang++", "cc", "c++"}
 

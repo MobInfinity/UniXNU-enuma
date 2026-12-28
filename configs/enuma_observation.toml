@@ -42,12 +42,12 @@ archives = [
   "build-virtio-mmio-bindings.py --component RamBlock --directory build/ram-block",
   "build-enuma-ram-block-store.py",
   "component:ShengUfs",
-  "/mnt/d/Code/PortingiOS/enuma/UniXNU-enuma/scripts/build-enuma-r64-observation.py --mode observation --tree . --install-to build/sheng-ufs/libShengUfs.a",
+  "build-enuma-r64-observation.py --mode observation --tree . --install-to build/sheng-ufs/libShengUfs.a",
   # Explicit local donor/reference/manifest hashes; absent inputs fail closed.
-  "build-enuma-platform-power.py --inputs build/sheng-platform-power/inputs.json",
-  "/mnt/d/Code/PortingiOS/enuma/UniXNU-enuma/scripts/replace-sheng-ufs-r64.sh",
+  "build-enuma-platform-power-local.py",
+  "replace-sheng-ufs-r64.sh",
   # Two independently verified owner-policy reports are supplied through the environment.
-  "/mnt/d/Code/PortingiOS/enuma/UniXNU-enuma/scripts/build-enuma-verified-root-archive.py",
+  "build-enuma-verified-root-local.py",
 ]
 
 [device_tree]

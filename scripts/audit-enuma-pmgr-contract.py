@@ -14,9 +14,9 @@ import subprocess
 import sys
 import tempfile
 
-BASE_REVISION = '693f5d9cae8a408dd18b39f3f9fdc4228c934241'
+BASE_REVISION = '036dcadd70df455e3682e9b2e90e3e4646d1bdb5'  # local reconstruction: author pin not public
 AUDIT_SHA256 = '19a0429a75341947b6908da69a26c2b9e686602e3b0f8795968009475fe5df08'
-PRELINK_REVISION = 'f1d80d37528a33e24643583787123c652b70a268'
+PRELINK_REVISION = 'cece654a0d2eb258acd6ec0d221ff0ccf7a47b64'  # local reconstruction
 PRELINK_LF_SHA256 = '5bd80b8c63deec29b747c28253e02308a56d5f8cdb37c9d315e7c8af7012d017'
 
 

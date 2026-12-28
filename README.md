@@ -1,3 +1,11 @@
+> **Fork 说明 / Notice**
+>
+> 本仓库 fork 自 [wh1stl3/UniXNU-enuma](https://github.com/wh1stl3/UniXNU-enuma)（基于 [UniXNU](https://github.com/UniXNU/UniXNU) 项目），为个人研究学习用途，非商业使用。原作者的实机成果与记录见下方原文。
+>
+> 小米厂商固件、Apple IPSW 提取物等专有文件**不存放在本仓库**；CI 构建时从官方来源现场下载并提取，构建产物经口令加密后作为 artifact 短期保存。仓库内仅有源码、脚本与配置改动（构建环境重建：路径修复、本地包装脚本、CI 提取脚本等，见提交记录）。
+>
+> This is a personal, non-commercial research fork. Proprietary Xiaomi/Apple binaries are not stored here; CI fetches and extracts them at build time from official sources, and artifacts are passphrase-encrypted.
+
 # UniXNU-enuma
 
 **2026-12-28 全场景 120 Hz 优化闭环（`#35` `NativeMetal` `feat/enuma-a650 @ 46a42f1`, `CDHash=c238fa7a...`）、UFS 3.1 31 槽零拷贝（`#33` 闭环）、GPU 显存账本 / `2-strike BG CPUMON` / `52/1` timebase / 原生 `AppleSmartBattery`+`PerfPowerServices` / 日志降噪（`#33` 闭环）、蓝牙音频 & AirPods（`#15` 驱动链路闭环）、接近传感器 AMS `TCS3701`（`#32` 闭环）（`self-checked`）**：`NativeMetal`（保留 7,645 条 `air-cache.nmpack`）将旋转逻辑 twin 升为 `NM_LAYOUT_UBWC_4` + `0x23u`、跳过冗余旋转 flush、`pm4-a650` 补认 `NM_ADRENO650_CHIP_ID`、UBWC hint 缓存 + `SpringBoard` 纹理池 `128 MiB/4.0s`；真实已解锁桌面实测横屏 **`L1_1st 119.9 fps / p50=8.33 ms / j16=0 / j33=0`**、**`L2_CC 99.2/98.2 fps / p50=8.34/8.38 ms / j33=1`**、竖屏 **`L2_CC 118.3/118.0 fps / p50=8.29/8.30 ms / j33=0`**。`store-ufs.py` 升级 132 KiB WC 描述符池 + **31 槽零拷贝并发读 / 15 槽写上限**（`zc=1555/31 pk=8`, `sense=0x0`）；`GPU_MEM credit_ok=2156 err=0`；`BT st=2 lext=501 drop=0 slp=9688 vmm_hide=29`；`SENSOR st=11 PROX hid=1/0 mode=0`；`FLIPS4_S=49.06s`、34 分钟 `7,724 flips` `CRASH=2 AUDIO 8/8 HALO GPU_REC=0 fsr=0x400 DPU mfail=0 fmt0/fmt1=0xfa0000`（`99% 4429 mV 0 mA 27°C`）。最终镜像 `174.09 MiB <= 176 MiB`（`fb2a0db2...`），门禁全通；见[实机记录](docs/goal-120hz-ufs-bt-prox-20261228-observation.md)。
