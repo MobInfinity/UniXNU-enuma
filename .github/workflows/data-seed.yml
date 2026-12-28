@@ -1,0 +1,128 @@
+name: data-seed (macOS)
+
+# Personal research. Generates a first-install APFS Data seed with the
+# official UniXNU make-data-seed.py on a macOS runner (needs hdiutil).
+# The Apple OS image is fetched at runtime and discarded with the runner;
+# the seed artifact is passphrase-encrypted before upload. The seed is
+# installation state: keep the downloaded copy, regenerating makes a
+# different installation (new APFS UUIDs).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-seed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  data-seed:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Check out device repository (this fork)
+        uses: actions/checkout@v4
+        with:
+          path: enuma/UniXNU-enuma
+      - name: Check out UniXNU base (pre-merge public commit)
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: 036dcadd70df455e3682e9b2e90e3e4646d1bdb5
+          path: UniXNU
+      - name: Apply local UniXNU base patch
+        working-directory: UniXNU
+        run: git apply ../enuma/UniXNU-enuma/ci/unixnu-base.patch
+      - name: Environment
+        run: |
+          sw_vers
+          python3 --version
+          df -h . | tail -1
+          command -v 7z || brew install p7zip
+      - name: Write unixnu.local.toml (seed from secret)
+        env:
+          SEED: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+        run: |
+          test -n "$SEED"
+          cat > UniXNU/unixnu.local.toml <<EOF
+          [build]
+          device = "../enuma/UniXNU-enuma"
+          unique_chip_id = "$SEED"
+          jobs = 4
+          EOF
+      - name: Fetch OS image member (range) and verify
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu defconfig enuma_ufs_boot_defconfig
+          ./unixnu ipsw fetch OS
+          ls -lh out/ipsw/21H461/
+          echo "3f99b859c9728379110b66657c7b15285bcb1925ad8b5726542e2cdcf8b1028d  out/ipsw/21H461/044-76040-038.dmg" | shasum -a 256 -c -
+      - name: Mount OS volume and generate Data seed
+        run: |
+          set -euo pipefail
+          mkdir -p osmount seed UniXNU/build
+          hdiutil attach -readonly -nobrowse -owners off -mountpoint osmount \
+            UniXNU/out/ipsw/21H461/044-76040-038.dmg
+          test -f osmount/sbin/launchd
+          test -d osmount/private/var
+          cd UniXNU
+          python3 scripts/make-data-seed.py ../osmount ../seed/data.dbr \
+            --gib 3 --build 21H461 --skip-setup
+          cd ..
+          hdiutil detach osmount
+          ls -lh seed/
+          shasum -a 256 seed/data.dbr
+      - name: Seed metadata (structure only)
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, struct, uuid
+          from pathlib import Path
+          p = Path('seed/data.dbr'); data = p.read_bytes()
+          magic, ver, page, logical, count = struct.unpack('<8sIIQQ', data[:32])
+          assert magic == b'DBRDISK1' and ver == 1 and page == 4096, (magic, ver, page)
+          assert logical == 3 * 1024**3, logical
+          # Walk extents to find checksum-valid APSB page(s) and volume UUID.
+          def valid(b):
+              a = c = 0
+              for w in struct.unpack('<' + 'I' * ((len(b) - 8) // 4), b[8:]):
+                  a = (a + w) % 0xffffffff; c = (c + a) % 0xffffffff
+              lo = 0xffffffff - (a + c) % 0xffffffff
+              hi = 0xffffffff - (a + lo) % 0xffffffff
+              return struct.unpack_from('<Q', b, 0)[0] == hi << 32 | lo
+          off = 32; uuids = set(); nxsb = False
+          for _ in range(count):
+              at, length = struct.unpack_from('<QQ', data, off); off += 16
+              blob = data[off:off + length]; off += length
+              for i in range(0, len(blob) - 4095, 4096):
+                  pg = blob[i:i + 4096]
+                  if at + i == 0 and pg[32:36] == b'NXSB' and valid(pg):
+                      nxsb = True
+                  if pg[32:36] == b'APSB' and valid(pg):
+                      uuids.add(str(uuid.UUID(bytes=pg[240:256])).upper())
+          assert nxsb, 'NXSB missing'
+          assert len(uuids) == 1, uuids
+          meta = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                      logical_bytes=logical, extents=count,
+                      volume_uuid=next(iter(uuids)), build='21H461', gib=3,
+                      skip_setup=True)
+          Path('seed/seed-meta.json').write_text(json.dumps(meta, indent=2) + '\n')
+          print({k: meta[k] for k in ('bytes', 'logical_bytes', 'extents')})
+          print('sha256', meta['sha256'])
+          PY
+      - name: Encrypt artifact
+        env:
+          PASS: ${{ secrets.ARTIFACT_PASSPHRASE }}
+        run: |
+          test -n "$PASS"
+          7z a -p"$PASS" -mhe=on data-seed-encrypted.7z seed/data.dbr seed/seed-meta.json
+          ls -lh data-seed-encrypted.7z
+      - name: Upload encrypted artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-seed-encrypted
+          path: data-seed-encrypted.7z
+          retention-days: 7
+          if-no-files-found: error
