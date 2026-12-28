@@ -1,4 +1,4 @@
-name: build (enuma diagnostic boot.img)
+name: build (enuma UFS boot.img)
 
 # Personal research build. Proprietary Xiaomi/Apple inputs are NOT in this
 # repository: CI downloads the stock firmware package and IPSW members at
@@ -29,6 +29,10 @@ jobs:
     timeout-minutes: 350
     env:
       UNIXNU_TOOLCHAIN: ${{ github.workspace }}/toolchain
+      UNIXNU_BASE: ${{ github.workspace }}/UniXNU
+      UNIXNU_BASE_PIN: 036dcadd70df455e3682e9b2e90e3e4646d1bdb5
+      ENUMA_VERIFIED_ROOT_OS_REPORT: ${{ github.workspace }}/verified-root/os-verify/result.json
+      ENUMA_VERIFIED_ROOT_SYSTEMOS_REPORT: ${{ github.workspace }}/verified-root/systemos-verify/result.json
     steps:
       - name: Check out device repository (this fork)
         uses: actions/checkout@v4
@@ -165,6 +169,36 @@ jobs:
           sed -i 's/if mode == "default" and digest != pins\["expected_archive_sha256"\]:/if False:/' \
             enuma/UniXNU-enuma/scripts/build-enuma-r64-observation.py UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/tree/scripts/build-enuma-r64-observation.py
           grep -n "expected_object\|expected_archive" enuma/UniXNU-enuma/scripts/rebuild-sheng-ufs-r64.py || true
+      - name: Download data seed artifact (encrypted, from data-seed run)
+        uses: actions/download-artifact@v4
+        with:
+          name: data-seed-encrypted
+          run-id: 52302343205
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build userdata image and VerifiedRoot policies
+        env:
+          PASS: ${{ secrets.ARTIFACT_PASSPHRASE }}
+          OWNER_KEY: ${{ secrets.ENUMA_OWNER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$PASS"; test -n "$OWNER_KEY"
+          7z x -p"$PASS" data-seed-encrypted.7z >/dev/null
+          ls -l seed/data.dbr
+          echo "aa7cf70b5913fb7a32b74704df0879ebe709e1ecf6d1a35b0cb7477e47121d9d  seed/data.dbr" | sha256sum -c -
+          mkdir -p verified-root
+          printf '%s' "$OWNER_KEY" > verified-root/owner-private.pem
+          chmod 600 verified-root/owner-private.pem
+          openssl pkey -in verified-root/owner-private.pem -pubout -out verified-root/owner-public.pem
+          cd UniXNU
+          ./unixnu build userdata
+          cd ..
+          IMG=$PWD/UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/userdata/userdata-root.img
+          ls -l "$IMG"
+          python3 enuma/UniXNU-enuma/scripts/enuma-owner-policy.py --image "$IMG" --offset 1048576 --size 6077580800 --expected-sha256 e5634d04a8ac35f024845f583394e0a35deb26a04cb0c00286a8674e25a9a4f2 --uuid 04769D26-2CA0-4825-B443-E2E5F88300F2 --generation 1 --private-key verified-root/owner-private.pem --public-key verified-root/owner-public.pem --output verified-root/os-policy >/dev/null
+          python3 enuma/UniXNU-enuma/scripts/enuma-owner-policy.py --image "$IMG" --offset 6079643648 --size 3303014400 --expected-sha256 b4908cde41d23e6bc05e6af51a2c9eeb00cf0f863a6a18b1600c96a3fd70414f --uuid 8846FE78-2910-4297-AF97-D59BB6F8FC16 --generation 1 --private-key verified-root/owner-private.pem --public-key verified-root/owner-public.pem --output verified-root/systemos-policy >/dev/null
+          python3 enuma/UniXNU-enuma/scripts/verify-enuma-owner-policy.py --policy verified-root/os-policy/manifest.bin --anchor verified-root/os-policy/anchor.bin --image "$IMG" --offset 1048576 --output verified-root/os-verify >/dev/null
+          python3 enuma/UniXNU-enuma/scripts/verify-enuma-owner-policy.py --policy verified-root/systemos-policy/manifest.bin --anchor verified-root/systemos-policy/anchor.bin --image "$IMG" --offset 6079643648 --output verified-root/systemos-verify >/dev/null
+          echo verified-root policies ok
       - name: Build kernel (two passes)
         working-directory: UniXNU
         run: |
@@ -173,10 +207,8 @@ jobs:
       - name: Payload and boot image
         working-directory: UniXNU
         run: |
-          CFG=out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/.config
-          sed -i 's/^CONFIG_XNU_OWNER_DATA_MOUNT=y/CONFIG_XNU_OWNER_DATA_MOUNT=n/' "$CFG"
-          grep OWNER_DATA_MOUNT "$CFG"
-          ./unixnu build payload
+          grep OWNER_DATA out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/.config
+          ./unixnu build payload --data-ramdisk ../seed/data.dbr
           ./unixnu bootimg
           ls -l out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/boot/
           sha256sum out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/boot/boot.img

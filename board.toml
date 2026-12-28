@@ -79,7 +79,9 @@ size_mib = 160
 loader = "firmware"
 title = "UniXNU"
 tools = true
-kernel_args = ["-v", "serial=3", "rd=md0-ramblock", "pmgr=2", "native-ufs-observe-reuse=1"]
+# 阶段3：UFS 根参数（合并自 configs/enuma_ufs_boot.toml overlay，CLI 只读 board.toml）。
+# offline-owner-root-check 第一轮保留观察，确认后去掉。
+kernel_args = ["-v", "serial=3", "pmgr=2", "native-ufs-root=1", "sheng-pmgr=2", "offline-owner-root-check=1", "sheng-touch-hid=1"]
 # Original OS allow-list plus the restore-only v1->v2 representation adapter
 # (267 unchanged hash/type/flags entries, category/reserved=0; see prepare-restore-trust.py).
 trust_cache_sha256 = ["7416ca4f8377146626bb284e2133c76bee6cb4e3ee0af5d648b186235a7323a7", "8900d6a93d7a59ce1a872a5c081e559f4240a218f97e12d44d22dda46644d68f", "750b5d8ac5f5b52b8fd02d261caf96dd318db0904b3651ca05d9ae4939de488a"]
@@ -88,7 +90,12 @@ trust_cache_sha256 = ["7416ca4f8377146626bb284e2133c76bee6cb4e3ee0af5d648b186235
 # 阶段 6 内存根验证到 launchd；不含 SpringBoard/完整用户态（fuxi-oddlylabs.md 记录）。
 # dram_size = 0x200000000（8 GiB）：实机 RamManagerDxe 映射 0x80000000-0x280000000（见 porting.toml memory 区）。
 dram_size = "0x200000000"
-# TODO: [userdata] first_lba/last_lba/lba_bytes 需 enuma 实测 GPT 证据（阶段 6）。
+# [userdata] 几何：Tlrenhb 实机（256GB）实测值占位，仅作容量校验；
+# Leo 平板容量/GPT 待只读采集确认后回填（镜像本身与几何无关）。
+[userdata]
+first_lba = 2686976
+last_lba = 61880314
+lba_bytes = 4096
 
 [payload.adt]
 # format 2：ADT 由共享生成器从 dts/enuma.dts + OS profile 身份产出，不再声明 tool。
@@ -108,7 +115,10 @@ unique_chip_id = "required"
 # 报告取得，不在本文件再写一份：build-enuma-owner-data.py 写出构建副本后断言，
 # audit-enuma-production-final-link.py 在最终链接审计里再断言（见 docs/root-uuid-alignment.md）。
 packed_data_ramdisk = true
-root_match_volume_uuid = "9071148B-B025-402D-AD7A-48464D8B5FFF"
+persistent_data = true
+# 阶段3：根改 native UFS OS window，root_match 换 OS 卷 UUID（overlay/profile 值，
+# userdata 生成后以 APFS 解析复核为准）。
+root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
 
 [adt.defaults.u32]
 sleep-disabled = 1

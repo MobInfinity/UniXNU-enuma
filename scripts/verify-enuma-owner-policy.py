@@ -8,8 +8,9 @@ from pathlib import Path
 import subprocess
 import uuid
 
-BASE = Path('/mnt/d/Code/PortingiOS/UniXNU')
-PIN = '693f5d9cae8a408dd18b39f3f9fdc4228c934241'
+import os as _os
+BASE = Path(_os.environ.get('UNIXNU_BASE', '/mnt/d/Code/PortingiOS/UniXNU'))
+PIN = _os.environ.get('UNIXNU_BASE_PIN', '693f5d9cae8a408dd18b39f3f9fdc4228c934241')
 
 
 class View(ctypes.Structure):
