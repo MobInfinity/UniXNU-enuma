@@ -62,7 +62,7 @@ jobs:
           ls /usr/lib/llvm-*/bin/lld-link
       - name: Cache toolchain
         id: toolchain-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: toolchain
           key: unixnu-toolchain-${{ runner.os }}-${{ hashFiles('UniXNU/scripts/linux/setup-toolchain.py') }}
@@ -72,17 +72,24 @@ jobs:
           sudo python3 UniXNU/scripts/linux/setup-toolchain.py \
             --package-manager none -j 4 "$UNIXNU_TOOLCHAIN"
           sudo chown -R "$USER" "$UNIXNU_TOOLCHAIN"
+      - name: Save toolchain cache
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: toolchain
+          key: unixnu-toolchain-${{ runner.os }}-${{ hashFiles('UniXNU/scripts/linux/setup-toolchain.py') }}
       - name: Toolchain shims on PATH
         run: |
           echo "$UNIXNU_TOOLCHAIN/bin" >> "$GITHUB_PATH"
           ls "$UNIXNU_TOOLCHAIN/bin" | head
       - name: Download stock firmware package and extract vendor modules
         run: |
+          set -euo pipefail
           mkdir -p downloads extracted
           curl -fL --retry 3 -o downloads/fw_enuma.zip \
             https://github.com/XiaomiFirmwareUpdaterReleases/firmware_xiaomi_enuma/releases/download/stable-21.05.2024/fw_enuma_miui_ENUMA_OS1.0.3.0.TKZCNXM_e1128c5324_13.0.zip
           ls -l downloads/fw_enuma.zip
-          cd extracted && unzip -o ../downloads/fw_enuma.zip 'xbl.img' >/dev/null && ls -l
+          cd extracted && unzip -o ../downloads/fw_enuma.zip 'firmware-update/xbl.img' >/dev/null && mv firmware-update/xbl.img . && ls -l
           cd ..
           grep -o 'Binaries/enuma/[^/]*' \
             enuma/uefi-enuma/Platforms/Xiaomi/enumaPkg/EnumaInputs/Vendor.dsc.inc \
@@ -126,11 +133,13 @@ jobs:
           ./unixnu tree
           ./unixnu ipsw fetch KernelCache StaticTrustCache DeviceTree RestoreRamDisk
           ./unixnu release --check --uefi ../enuma/uefi-enuma
+          ./unixnu defconfig enuma_ufs_boot_defconfig
+          ./unixnu tree
       - name: UEFI submodules (skip Binaries, keep extracted vendor)
         working-directory: enuma/uefi-enuma
         run: |
           git submodule update --init Common/Mu Common/Mu_OEM_Sample \
-            Common/Mu_Basecore Silicium-ACPI \
+            Mu_Basecore Silicium-ACPI \
             Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl || \
           git submodule update --init --recursive -- ':!Binaries'
           ls Binaries/enuma | wc -l
