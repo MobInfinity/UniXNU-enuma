@@ -13,13 +13,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: data-seed-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   data-seed:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - name: Check out device repository (this fork)
