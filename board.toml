@@ -13,10 +13,10 @@ kit = "enuma"
 
 [components]
 # 仅列输入已满足的组件；存储/显示/输入/GPU 待板级输入与 ABI 审查后按规范 ID（ShengUfs、GopFramebuffer…）追加。
-include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot", "RamBlock", "ShengUfs"]
+include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink", "DarwinBoot", "RamBlock", "ShengUfs", "VirtioMmioBlock", "VerifiedRoot"]
 
 [kernel]
-defconfig = "enuma_defconfig"
+defconfig = "enuma_ufs_boot_defconfig"
 # Deep 判定：RAM-root + observation 用 stub，持久 Data 用 r64；两者不能同时提供六个 store 符号。
 # stub 不支持持久 store；r64 的选择本身不放行持久化或设备操作。
 store_provider = "r64"  # local: CLI ufs_boot build (author overlay replaces board.toml)
@@ -185,4 +185,4 @@ unixnu = "../../UniXNU"
 boot_partition_bytes = 201326592
 
 [package.defconfig]
-"ipados-17.7.11-21H461" = "enuma_defconfig"
+"ipados-17.7.11-21H461" = "enuma_ufs_boot_defconfig"

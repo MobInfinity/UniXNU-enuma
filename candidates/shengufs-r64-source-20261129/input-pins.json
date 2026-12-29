@@ -48,7 +48,7 @@
     "headers/UfsObservedSmmu.h": "cd1e3bc5e41ccc7958508d8a8a162c6cd13bfb8f8c7ed0ede98223eb4b158c99",
     "headers/UfsObservedSmmuCapture.h": "6a539abd7f22a031bb4021c759466d85aada1e987e49b7ad8ed2f4035cb090d3",
     "headers/UfsPlatformEntry.h": "0b62a648c23ce13213796f81083256f8d1a998cf71f1917b59e9bf9f4e0f98ff",
-    "headers/UfsPlatformResources.h": "31f1377ad007cc93b99417b1b2f37264f6f65963d0bd319c8eb43a0c86a43e8a",
+    "headers/UfsPlatformResources.h": "c7d8826c571c28a53046800c562d3d835b15e435a7baec0e58c4077ca560a331",
     "headers/UfsReuseAdmission.h": "8a8e2bbf3453e24d28953c8baa16199c327d41f346f884fd35ab03db17855b22",
     "headers/UfsReuseReport.h": "5adef792727c53717de052374f47fe642ca6d8388c3790bb16ba85a61d5fff3f",
     "headers/UfsTakeoverGates.h": "855988545ad9acd63452b476845a947e46f31b1f26679e374371ab09147090fe",
@@ -2078,7 +2078,7 @@
     {
       "root": "source",
       "path": "headers/UfsPlatformResources.h",
-      "sha256": "31f1377ad007cc93b99417b1b2f37264f6f65963d0bd319c8eb43a0c86a43e8a"
+      "sha256": "c7d8826c571c28a53046800c562d3d835b15e435a7baec0e58c4077ca560a331"
     },
     {
       "root": "source",

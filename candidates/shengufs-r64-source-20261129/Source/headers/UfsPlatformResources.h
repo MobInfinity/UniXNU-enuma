@@ -51,6 +51,8 @@ static inline Identity identity (Bytes bytes, bool controller = false)
   const char *p = static_cast<const char *> (bytes.data);
   Soc soc = Soc::Unknown;
   bool firstEnuma = false;
+  bool secondEnumaAfterOsIdentity = false;
+  bool firstOsIdentity = false;
   size_t count = 0;
   for (size_t at = 0; at < bytes.size;) {
     size_t end = at;
@@ -67,6 +69,15 @@ static inline Identity identity (Bytes bytes, bool controller = false)
     if (!controller && at == 0 && equal (p + at, end - at, "xiaomi,enuma")) {
       firstEnuma = true;
     }
+    // ADT generator prepends the OS identity board name (e.g. "J120AP" for
+    // iPad7,1) before the hardware DTS compatible list; accept exactly that
+    // one-entry prefix before "xiaomi,enuma".
+    if (!controller && count == 1 && equal (p + at, end - at, "J120AP")) {
+      firstOsIdentity = true;
+    }
+    if (!controller && count == 2 && firstOsIdentity && equal (p + at, end - at, "xiaomi,enuma")) {
+      secondEnumaAfterOsIdentity = true;
+    }
     Soc found = Soc::Unknown;
     if (equal (p + at, end - at, controller ? "qcom,sm8550-ufshc" : "qcom,sm8550")) {
       found = Soc::Sm8550;
@@ -80,7 +91,9 @@ static inline Identity identity (Bytes bytes, bool controller = false)
     }
     at = end + 1;
   }
-  const bool exactEnuma = !controller && count == 2 && firstEnuma && soc == Soc::Sm8250;
+  const bool exactEnuma = !controller && soc == Soc::Sm8250 &&
+                          ((count == 2 && firstEnuma) ||
+                           (count == 3 && secondEnumaAfterOsIdentity));
   return {true, soc, exactEnuma};
 }
 
