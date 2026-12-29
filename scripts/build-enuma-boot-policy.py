@@ -71,9 +71,13 @@ def build():
     for symbol in ("_sheng_boot_watchdog_policy", "_enuma_first_boot_prefs_prepare"):
         if symbol not in symbols.split():
             raise ValueError(f"boot policy archive lacks {symbol}")
+    expected = {
+        "BootWatchdogPolicy.o": (b"sheng-disable-watchdogd", b"enuma launch policy"),
+        "EnumaFirstBootPrefs.o": (b"enuma ls dirs", b"enuma skip-setup plists"),
+    }
     for obj in objects:
         data = obj.read_bytes()
-        for marker in (b"sheng-disable-watchdogd", b"enuma launch policy", b"enuma ls dirs"):
+        for marker in expected[obj.name]:
             if marker not in data:
                 raise ValueError(f"{obj.name} lacks marker {marker.decode()}")
     print("self-checked: upstream boot watchdog policy + first-boot prefs archive built")
