@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 from enuma_store_provider import require_fresh_ram_archive, selected
 
@@ -77,9 +78,12 @@ def build_r64(out):
         if marker not in data:
             raise ValueError(f'r64 RamBlock object lacks {marker.decode()}')
     os.replace(obj, out / 'NativeRamBlock.o')
-    subprocess.run(['xcrun', 'ar', 'rcs', str(out / 'libRamBlock.a'),
-                    str(out / 'NativeRamBlock.o')], check=True)
-    print('self-checked: r64 Data-store RamBlock (reset alias + auto-init) installed')
+    # Re-run the base ABI audit and binding generator on the replaced object.
+    # It refreshes bindings.json, RamBlock.o and libRamBlock.a for the final
+    # link-time "re-audit the actual compiled storage object" check.
+    subprocess.run([sys.executable, str(ROOT / 'scripts/build-virtio-mmio-bindings.py'),
+                    '--component', 'RamBlock', '--directory', str(out)], cwd=ROOT, check=True)
+    print('self-checked: r64 Data-store RamBlock audited and installed')
 
 
 def main():
