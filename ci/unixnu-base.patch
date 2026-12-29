@@ -26,3 +26,16 @@ index 93a0341..5a2a388 100755
      request = urllib.request.Request(url, headers={'User-Agent': 'unixnu-prepare-xnu-source'})
      if TOKEN and urllib.parse.urlsplit(url).hostname in ('api.github.com', 'raw.githubusercontent.com'):
          request.add_header('Authorization', f'Bearer {TOKEN}')
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+--- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+@@ -465,7 +465,8 @@ UniXNUMenuConfirm (
+       }
+     }
+ 
+-    if ((Key.UnicodeChar == CHAR_CARRIAGE_RETURN) || (Key.UnicodeChar == CHAR_LINEFEED)) {
++    if ((Key.UnicodeChar == CHAR_CARRIAGE_RETURN) || (Key.UnicodeChar == CHAR_LINEFEED) ||
++        (Key.UnicodeChar == L' ') || (Key.ScanCode == SCAN_RIGHT) || (Key.ScanCode == SCAN_SUSPEND)) {
+       if (Items > 0) {
+         if (Shown + 1 == Items) {
+           return FALSE;
