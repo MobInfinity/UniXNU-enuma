@@ -213,11 +213,25 @@ jobs:
         run: |
           ./unixnu build kernel
           ./unixnu build kernel
+      - name: Build DarwinBoot trust cache bundle
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu ipsw fetch StaticTrustCache "Cryptex1,SystemTrustCache"
+          STATIC=$(find out -type f -name '044-76040-038.dmg.trustcache' -print -quit)
+          CRYPTEX=$(find out -type f -name '044-76034-038.dmg.trustcache' -print -quit)
+          test -n "$STATIC"
+          test -n "$CRYPTEX"
+          echo "static=$STATIC"
+          echo "cryptex=$CRYPTEX"
+          mkdir -p ../trust
+          python3 scripts/bundle-ipsw-trust.py ../trust/kernel.macho.trustcache "$STATIC" "$CRYPTEX"
+          echo "7416ca4f8377146626bb284e2133c76bee6cb4e3ee0af5d648b186235a7323a7  ../trust/kernel.macho.trustcache" | sha256sum -c -
       - name: Payload and boot image
         working-directory: UniXNU
         run: |
           grep OWNER_DATA out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/.config
-          ./unixnu build payload --data-ramdisk ../seed/data.dbr
+          ./unixnu build payload --data-ramdisk ../seed/data.dbr --trust-cache ../trust/kernel.macho.trustcache --kernel-arg amfi_get_out_of_my_way=1
           ./unixnu bootimg
           ls -l out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/boot/
           sha256sum out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/boot/boot.img
@@ -235,5 +249,20 @@ jobs:
         with:
           name: boot-enuma-diag-encrypted
           path: boot-enuma-diag.7z
+          retention-days: 7
+          if-no-files-found: error
+      - name: Encrypt artifact for DSH
+        env:
+          DSH_PASS: ${{ secrets.DSH_ARTIFACT_PASSPHRASE }}
+        run: |
+          test -n "$DSH_PASS"
+          B=UniXNU/out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/boot/boot.img
+          7z a -p"$DSH_PASS" -mhe=on boot-enuma-dsh.7z "$B" boot.img.sha256
+          ls -l boot-enuma-dsh.7z
+      - name: Upload DSH encrypted artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-enuma-dsh-encrypted
+          path: boot-enuma-dsh.7z
           retention-days: 7
           if-no-files-found: error
