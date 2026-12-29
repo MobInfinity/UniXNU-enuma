@@ -77,7 +77,7 @@ def build_r64(out):
         if marker not in data:
             raise ValueError(f'r64 RamBlock object lacks {marker.decode()}')
     os.replace(obj, out / 'NativeRamBlock.o')
-    subprocess.run(['xcrun', 'ar', 'rD', str(out / 'libRamBlock.a'),
+    subprocess.run(['xcrun', 'ar', 'rcs', str(out / 'libRamBlock.a'),
                     str(out / 'NativeRamBlock.o')], check=True)
     print('self-checked: r64 Data-store RamBlock (reset alias + auto-init) installed')
 
