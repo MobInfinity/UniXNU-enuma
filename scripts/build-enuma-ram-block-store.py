@@ -34,8 +34,7 @@ def stage_ramblock(text):
     text = replace_once(
         text,
         '        native_data_persist_header = static_cast<uint32_t>(overlay.header);\n',
-        '''#if XNU_ENUMA_DATA_STORE
-        if (result == persist::Open::Kept && mode == 2) {
+        '''        if (result == persist::Open::Kept && mode == 2) {
           uint32_t autoInit = 0;
           if (!PE_parse_boot_argn("data-auto-init", &autoInit, sizeof autoInit))
             PE_parse_boot_argn("sheng-data-auto-init", &autoInit, sizeof autoInit);
@@ -45,7 +44,6 @@ def stage_ramblock(text):
             result = overlay.open(ops, pages, seedHash, false, overlayBits, true);
           }
         }
-#endif
         native_data_persist_header = static_cast<uint32_t>(overlay.header);
 ''',
     )
@@ -60,10 +58,18 @@ def build_r64(out):
     command = json.loads((out / 'compile-command.json').read_text())
     command = [str(staged) if arg.endswith('/NativeRamBlock.cpp') else arg for arg in command]
     command[command.index('-o') + 1] = str(obj)
-    command.append('-DXNU_ENUMA_DATA_STORE=1')
     record = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
     cwd = json.loads(record.read_text().strip().rstrip(','))['directory']
-    subprocess.run(command, cwd=cwd, check=True)
+    result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    (out / 'NativeRamBlock.data-store.log').write_text(result.stdout)
+    if result.returncode:
+        lines = result.stdout.splitlines()
+        diagnostic = lines[:12] + [line for line in lines if any(
+            word in line for word in ('Assertion', 'PLEASE', 'Stack dump', 'LLVM ERROR'))][:8]
+        print("Data-store RamBlock clang failed; diagnostic head:")
+        print('\n'.join(diagnostic))
+        raise SystemExit(result.returncode)
     data = obj.read_bytes()
     for marker in (b'sheng-data-reset', b'sheng-data-auto-init',
                    b'auto-initializing persistent store'):
