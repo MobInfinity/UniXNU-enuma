@@ -78,6 +78,7 @@ size_mib = 160
 loader = "firmware"
 title = "UniXNU"
 tools = true
+timeout = 30
 # 阶段3：UFS 根参数（合并自 configs/enuma_ufs_boot.toml overlay，CLI 只读 board.toml）。
 # offline-owner-root-check 第一轮保留观察，确认后去掉。
 kernel_args = ["-v", "serial=3", "pmgr=2", "native-ufs-root=1", "sheng-pmgr=2", "offline-owner-root-check=1", "sheng-touch-hid=1"]
