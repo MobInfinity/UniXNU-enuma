@@ -1,6 +1,6 @@
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -8189,3 +8189,11 @@
+@@ -8189,4 +8189,12 @@
  	int data_error = native_owner_data_prepare(p, (user_addr_t)scratch_addr);
 +#if defined(XNU_ENUMA_DATA_ARK) && XNU_ENUMA_DATA_ARK
 +	extern void enuma_data_ark(dev_t);
@@ -11,4 +11,5 @@
 +	enuma_first_boot_prefs_prepare(p, (uint64_t)scratch_addr);
 +	extern int sheng_boot_watchdog_policy(void *, uint64_t);
 +	(void) sheng_boot_watchdog_policy(p, (uint64_t)scratch_addr);
+ #endif
  #if CONFIG_MEMORYSTATUS
