@@ -214,7 +214,7 @@ jobs:
         run: |
           ./unixnu build kernel
           ./unixnu build kernel
-      - name: Verify Data-store kernel markers
+      - name: Verify Data-store and boot-policy kernel markers
         working-directory: UniXNU
         run: |
           python3 - <<'PY'
@@ -227,6 +227,10 @@ jobs:
               b'sheng-data-auto-init',
               b'NativeRamBlock: auto-initializing persistent store',
               b'store geometry not owner-bound',
+              b'sheng-disable-watchdogd',
+              b'sheng-lite',
+              b'enuma launch policy',
+              b'enuma ls dirs',
           ]
           missing = [s.decode() for s in required if s not in data]
           if missing:

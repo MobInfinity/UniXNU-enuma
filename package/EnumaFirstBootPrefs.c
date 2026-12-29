@@ -55,6 +55,7 @@ enuma_ensure_ls_dirs(proc_t p, uint64_t scratch)
         {"/private/var/installd/Library/Caches", 64, 64, 0755},
         {"/private/var/installd/Library/Caches/com.apple.mobile.installd.staging", 64, 64, 0777},
         {"/private/var/installd/Library/MobileInstallation", 64, 64, 0755},
+        {"/private/var/keybags", 0, 0, 0755},
     };
     unsigned created = 0, existed = 0, failed = 0;
 
@@ -177,6 +178,37 @@ enuma_arm_staged_app_migration(proc_t p, uint64_t scratch)
     }
     printf("enuma staged-mig: armed one-shot SystemAppMigrator (renamed=%u)\n", renamed);
     return 1;
+}
+
+static int
+enuma_file_matches_exact(proc_t p, uint64_t scratch, const char *path,
+                         const char *want, size_t want_len)
+{
+    if (!path || !want || want_len == 0 || want_len > 1023) {
+        return 0;
+    }
+    if (copyout(path, scratch, strlen(path) + 1) != 0) {
+        return 0;
+    }
+    int32_t fd = -1;
+    struct open_args oa = {.path = scratch, .flags = O_RDONLY | O_NOFOLLOW, .mode = 0};
+    if (open(p, &oa, &fd) != 0 || fd < 0) {
+        return 0;
+    }
+    struct read_args ra = {.fd = fd, .cbuf = scratch + 0x200, .nbyte = want_len + 1};
+    user_ssize_t nrd = 0;
+    int rerr = read(p, &ra, &nrd);
+    struct close_args cl = {.fd = fd};
+    int32_t cres = 0;
+    (void)sys_close(p, &cl, &cres);
+    if (rerr != 0 || nrd != (user_ssize_t)want_len) {
+        return 0;
+    }
+    static char cmp_buf[1024];
+    if (copyin(scratch + 0x200, cmp_buf, want_len) != 0) {
+        return 0;
+    }
+    return memcmp(cmp_buf, want, want_len) == 0;
 }
 
 static void
@@ -388,6 +420,12 @@ enuma_ensure_skip_setup_plists(proc_t p, uint64_t scratch)
     for (size_t i = 0; i < sizeof(plists) / sizeof(plists[0]); ++i) {
         if (skip_migration_plist && plists[i].skip_for_staged_mig)
             continue;
+        size_t total = strlen(plists[i].body);
+        if (plists[i].overwrite &&
+            enuma_file_matches_exact(p, scratch, plists[i].path, plists[i].body, total)) {
+            ++existed_n;
+            continue;
+        }
         int32_t res = 0;
         if (copyout(plists[i].path, scratch, strlen(plists[i].path) + 1)) {
             ++failed_n;
@@ -405,7 +443,6 @@ enuma_ensure_skip_setup_plists(proc_t p, uint64_t scratch)
             continue;
         }
         int fd = res;
-        size_t total = strlen(plists[i].body);
         int werr = 0;
         for (size_t sent = 0; sent < total;) {
             size_t piece = MIN(total - sent, (size_t)0x1f0);
@@ -527,7 +564,7 @@ static void
 enuma_clear_stale_mg_cache(proc_t p, uint64_t scratch)
 {
     static const char sb_dir[] = "/private/var/mobile/Library/SpringBoard";
-    static const char marker[] = "/private/var/mobile/Library/SpringBoard/.enuma-mg-kb-1600x2560-v4";
+    static const char marker[] = "/private/var/mobile/Library/SpringBoard/.enuma-mg-kb-1600x2560-v5";
     static const struct {
         const char *src;
         const char *dst;
@@ -1160,8 +1197,11 @@ enuma_ensure_persist_dirs(proc_t p, uint64_t scratch)
         }
         struct mkdir_args md = {.path = scratch, .mode = want_mode};
         int error = mkdir(p, &md, &result);
-        const int was_exist = (error == EEXIST);
-        if (error != 0 && !was_exist) {
+        if (error == EEXIST) {
+            ++existed;
+            continue;
+        }
+        if (error != 0) {
             ++failed;
             continue;
         }
@@ -1181,11 +1221,7 @@ enuma_ensure_persist_dirs(proc_t p, uint64_t scratch)
             ++failed;
             continue;
         }
-        if (was_exist) {
-            ++existed;
-        } else {
-            ++created;
-        }
+        ++created;
     }
     printf("enuma persist dirs: created=%u existed=%u failed=%u\n", created, existed, failed);
 }
@@ -1197,36 +1233,36 @@ enuma_ensure_hakios_config(proc_t p, uint64_t scratch)
     static const char kUrlData[] = "http://127.0.0.1:6969\n";
     int32_t result = 0;
 
-    if (copyout(kUrlPath, scratch, sizeof(kUrlPath)) != 0) {
-        return;
+    if (!enuma_file_matches_exact(p, scratch, kUrlPath, kUrlData, sizeof(kUrlData) - 1) &&
+        copyout(kUrlPath, scratch, sizeof(kUrlPath)) == 0) {
+        struct open_args op = {
+            .path = scratch,
+            .flags = O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
+            .mode = 0644,
+        };
+        if (open(p, &op, &result) == 0) {
+            int fd = result;
+            uint64_t data_addr = scratch + 256;
+            if (copyout(kUrlData, data_addr, sizeof(kUrlData) - 1) == 0) {
+                user_ssize_t written = 0;
+                struct write_args wa = {.fd = fd, .cbuf = data_addr, .nbyte = sizeof(kUrlData) - 1};
+                (void)write(p, &wa, &written);
+            }
+            struct fchown_args ca = {.fd = fd, .uid = 501, .gid = 501};
+            (void)fchown(p, &ca, &result);
+            struct fchmod_args ma = {.fd = fd, .mode = 0644};
+            (void)fchmod(p, &ma, &result);
+            struct close_args cl = {.fd = fd};
+            (void)sys_close(p, &cl, &result);
+        }
     }
-    struct open_args op = {
-        .path = scratch,
-        .flags = O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
-        .mode = 0644,
-    };
-    if (open(p, &op, &result) != 0) {
-        return;
-    }
-    int fd = result;
-    uint64_t data_addr = scratch + 256;
-    if (copyout(kUrlData, data_addr, sizeof(kUrlData) - 1) == 0) {
-        user_ssize_t written = 0;
-        struct write_args wa = {.fd = fd, .cbuf = data_addr, .nbyte = sizeof(kUrlData) - 1};
-        (void)write(p, &wa, &written);
-    }
-    struct fchown_args ca = {.fd = fd, .uid = 501, .gid = 501};
-    (void)fchown(p, &ca, &result);
-    struct fchmod_args ma = {.fd = fd, .mode = 0644};
-    (void)fchmod(p, &ma, &result);
-    struct close_args cl = {.fd = fd};
-    (void)sys_close(p, &cl, &result);
 
     /* Clear any stale LAN nac_signer.conf (e.g. dead 192.168.1.2:19837) so accountsd
      * never blocks 25s in SYN_SENT during Apple Music / Store requests. */
     static const char kNacPath[] = "/private/var/hakios_sapd/nac_signer.conf";
     static const char kNacData[] = "enabled=0\n";
-    if (copyout(kNacPath, scratch, sizeof(kNacPath)) == 0) {
+    if (!enuma_file_matches_exact(p, scratch, kNacPath, kNacData, sizeof(kNacData) - 1) &&
+        copyout(kNacPath, scratch, sizeof(kNacPath)) == 0) {
         struct open_args nop = {
             .path = scratch,
             .flags = O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
@@ -1266,6 +1302,39 @@ enuma_ensure_timezone_link(proc_t p, uint64_t scratch)
     printf("enuma timezone link: err=%d\n", err);
 }
 
+static void
+enuma_handle_passcode_reset(proc_t p, uint64_t scratch)
+{
+    uint32_t reset = 0u;
+    if (!PE_parse_boot_argn("enuma-passcode-reset", &reset, sizeof(reset)) || reset == 0u) {
+        return;
+    }
+    /* HARD SAFETY INVARIANT: only remove passcode/keybag & biometric index files.
+     * NEVER touch /private/var/Keychains/* so existing Apple ID / app credentials stay intact. */
+    static const char *const k_targets[] = {
+        "/private/var/keybags/systembag.kb",
+        "/private/var/enuma/fingerprint/protected_config.plist",
+    };
+    unsigned unlinked = 0u, missing = 0u;
+    for (size_t i = 0; i < sizeof(k_targets) / sizeof(k_targets[0]); ++i) {
+        const char *path = k_targets[i];
+        size_t len = strlen(path) + 1u;
+        int32_t result = 0;
+        if (copyout(path, scratch, len) != 0) {
+            continue;
+        }
+        struct unlink_args ua = {.path = scratch};
+        int err = unlink(p, &ua, &result);
+        if (err == 0) {
+            ++unlinked;
+        } else if (err == ENOENT) {
+            ++missing;
+        }
+    }
+    printf("enuma passcode-reset: unlinked=%u missing=%u (Keychains preserved)\n",
+           unlinked, missing);
+}
+
 void enuma_first_boot_prefs_prepare(void *process, uint64_t scratch);
 
 void
@@ -1273,6 +1342,7 @@ enuma_first_boot_prefs_prepare(void *process, uint64_t scratch)
 {
     proc_t p = process;
     int purged = 0;
+    enuma_handle_passcode_reset(p, scratch);
     enuma_purge_legacy_sideload_apps(p, scratch, &purged);
     enuma_drop_ls_csstores_every_boot(p, scratch, purged > 0);
     enuma_clear_stale_icons_cache(p, scratch);
@@ -1284,4 +1354,8 @@ enuma_first_boot_prefs_prepare(void *process, uint64_t scratch)
     enuma_ensure_hakios_config(p, scratch);
     enuma_ensure_skip_setup_plists(p, scratch);
     enuma_restore_rtc_offset(p, scratch);
+    {
+        extern void enuma_boot_timing_mark_now(unsigned id);
+        enuma_boot_timing_mark_now(7u /* ENUMA_BM_FIRSTBOOT_PREFS */);
+    }
 }
