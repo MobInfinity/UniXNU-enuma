@@ -22,6 +22,14 @@ def replace_once(text, old, new):
 def stage_ramblock(text):
     if hashlib.sha256(text.encode()).hexdigest() != RAMBLOCK_BASE_SHA256:
         raise ValueError("NativeRamBlock.cpp is not the public 036dcadd RamBlock source")
+    # The static native kernel cannot resolve an optional weak_import to NULL.
+    # Match the production store-ramblock staging: make the absent release hook
+    # an explicit null function pointer instead of binding to the pmgr stub.
+    text = replace_once(
+        text,
+        'bool ml_static_mfree_prepare(vm_offset_t, vm_size_t) __attribute__((weak_import));\n',
+        'static bool (*const ml_static_mfree_prepare)(vm_offset_t, vm_size_t) = nullptr;\n',
+    )
     text = replace_once(
         text,
         '  static bool discardRequested() { uint32_t v = 0; return PE_parse_boot_argn("data-reset", &v, sizeof v) && (v == 1 || v == 2); }\n',

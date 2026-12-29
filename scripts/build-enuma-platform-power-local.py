@@ -43,8 +43,7 @@ def stub():
         "void sheng_pmgr_run(void) {}\n"
         "int enuma_torch_set(int level) { (void)level; return -1; }\n"
         "void (*arm64_platform_sleep_hook)(int) = 0;\n"
-        "void ml_static_mfree_prepare(void) {}\n"
-        "int native_ufs_store_write_cached(void) { return -1; }\n")
+        )
     obj = OUT / "pmgr-stub.o"
     clang = os.environ.get("UNIXNU_TOOLCHAIN", "") + "/llvm/bin/clang"
     if not Path(clang).exists():
@@ -62,8 +61,7 @@ def extra_stubs(archive):
     src.write_text(
         "int enuma_torch_set(int level) { (void)level; return -1; }\n"
         "void (*arm64_platform_sleep_hook)(int) = 0;\n"
-        "void ml_static_mfree_prepare(void) {}\n"
-        "int native_ufs_store_write_cached(void) { return -1; }\n")
+        )
     obj = OUT / "extra-stubs.o"
     clang = Path(os.environ.get("UNIXNU_TOOLCHAIN", "")) / "llvm/bin/clang"
     subprocess.check_call([str(clang), "-target", "arm64-apple-ios17.0",
