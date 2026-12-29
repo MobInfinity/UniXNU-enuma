@@ -213,6 +213,25 @@ jobs:
         run: |
           ./unixnu build kernel
           ./unixnu build kernel
+      - name: Verify Data-store kernel markers
+        working-directory: UniXNU
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('out/enuma/ipados-17.7.11-21H461/enuma_ufs_boot/kernel/kernel.macho')
+          data = p.read_bytes()
+          required = [
+              b'sheng-data-persist',
+              b'sheng-data-reset',
+              b'sheng-data-auto-init',
+              b'NativeRamBlock: auto-initializing persistent store',
+              b'store geometry not owner-bound',
+          ]
+          missing = [s.decode() for s in required if s not in data]
+          if missing:
+              raise SystemExit('missing Data-store kernel markers: ' + ', '.join(missing))
+          print('Data-store kernel markers present:', ', '.join(s.decode() for s in required))
+          PY
       - name: Build DarwinBoot trust cache bundle
         working-directory: UniXNU
         run: |
