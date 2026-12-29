@@ -42,7 +42,6 @@ archives = [
   "build-virtio-mmio-bindings.py --component RamBlock --directory build/ram-block",
   "build-enuma-ram-block-store.py",
   "component:ShengUfs",
-  "build-enuma-ufs-observe.py",
   "build-enuma-verified-block-dispatch.py",
   # Explicit local donor/reference/manifest hashes; absent inputs fail closed.
   "build-enuma-platform-power-local.py",
@@ -96,6 +95,12 @@ dram_size = "0x200000000"
 first_lba = 2686976
 last_lba = 61880314
 lba_bytes = 4096
+
+[payload.install]
+title = "Install and boot"
+confirm = "Initialize or reset the persistent Data volume?"
+confirm_titles = ["Initialize Data (keep defaults)", "Initialize Data and run Setup"]
+confirm_args = ["sheng-data-reset=1", "sheng-data-reset=2"]
 
 [payload.adt]
 # format 2：ADT 由共享生成器从 dts/enuma.dts + OS profile 身份产出，不再声明 tool。
