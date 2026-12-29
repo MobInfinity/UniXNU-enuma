@@ -34,6 +34,7 @@ jobs:
       ENUMA_VERIFIED_ROOT_OS_REPORT: ${{ github.workspace }}/verified-root/os-verify/result.json
       ENUMA_VERIFIED_ROOT_SYSTEMOS_REPORT: ${{ github.workspace }}/verified-root/systemos-verify/result.json
       ENUMA_VERIFIED_ROOT_OS_SAMPLES: ${{ github.workspace }}/verified-root/os-probe-samples.bin
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Check out device repository (this fork)
         uses: actions/checkout@v4
