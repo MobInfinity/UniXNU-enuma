@@ -51,8 +51,17 @@ def build():
     record = json.loads(RECORD.read_text().strip().rstrip(","))
     OUT.mkdir(parents=True, exist_ok=True)
     objects = []
-    for name in ("BootWatchdogPolicy", "EnumaFirstBootPrefs"):
-        source = DEVICE / "package" / (name + ".c")
+    timing_stub = OUT / "EnumaBootTimingStub.c"
+    timing_stub.write_text(
+        "/* EnumaUsbCdc.cpp provides the real mark; this CI image has no USB addon yet. */\n"
+        "__attribute__((weak)) void enuma_boot_timing_mark_now(unsigned id) { (void)id; }\n"
+    )
+    sources = (
+        ("BootWatchdogPolicy", DEVICE / "package/BootWatchdogPolicy.c"),
+        ("EnumaFirstBootPrefs", DEVICE / "package/EnumaFirstBootPrefs.c"),
+        ("EnumaBootTimingStub", timing_stub),
+    )
+    for name, source in sources:
         obj = OUT / (name + ".o")
         command = command_from_record(record, source, obj)
         proc = subprocess.run(command, cwd=record["directory"],
@@ -76,6 +85,8 @@ def build():
         "EnumaFirstBootPrefs.o": (b"enuma ls dirs", b"enuma skip-setup plists"),
     }
     for obj in objects:
+        if obj.name not in expected:
+            continue
         data = obj.read_bytes()
         for marker in expected[obj.name]:
             if marker not in data:
