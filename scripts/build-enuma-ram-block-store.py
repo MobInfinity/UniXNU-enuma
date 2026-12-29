@@ -58,6 +58,7 @@ def build_r64(out):
     command = json.loads((out / 'compile-command.json').read_text())
     command = [str(staged) if arg.endswith('/NativeRamBlock.cpp') else arg for arg in command]
     command[command.index('-o') + 1] = str(obj)
+    command.extend(['-I', str(ROOT / 'drivers/RamBlock')])
     record = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
     cwd = json.loads(record.read_text().strip().rstrip(','))['directory']
     result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
